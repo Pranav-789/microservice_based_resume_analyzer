@@ -1,0 +1,91 @@
+// use prisma-8
+// contract.prisma
+
+enum TokenType {
+  refresh
+  email_verification
+  password_reset
+}
+
+enum OutboxStatus {
+  PENDING
+  PUBLISHED
+  FAILED
+}
+
+model User {
+  id              Uuid               @id @onCreate(uuid())
+  email           Varchar(255)       @unique
+  passwordHash    String?            @map("password_hash")
+  emailVerifiedAt TimestamptzJsDate? @map("email_verified_at")
+  username        Varchar(150)?      @map("user_name")
+  role            Varchar(50)        @default("user")
+  createdAt       TimestamptzJsDate  @default(now()) @map("created_at")
+  updatedAt       TimestamptzJsDate  @onCreate(now()) @onUpdate(now()) @map("updated_at")
+
+  oauthAccounts OAuthAccount[]
+  sessions      Session[]
+  tokens        Token[]
+
+  @@map("users")
+}
+
+model OAuthAccount {
+  id                Uuid              @id @onCreate(uuid())
+  userId            Uuid              @map("user_id")
+  provider          Varchar(50)
+  providerAccountId Varchar(255)      @map("provider_account_id")
+  createdAt         TimestamptzJsDate @default(now()) @map("created_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([provider, providerAccountId])
+  @@index([userId])
+  @@map("oauth_accounts")
+}
+
+model Session {
+  id        Uuid              @id @onCreate(uuid())
+  userId    Uuid              @map("user_id")
+  tokenHash Varchar(64)       @unique @map("token_hash")
+  userAgent String?           @map("user_agent")
+  ipAddress Varchar(45)?      @map("ip_address")
+  expiresAt TimestamptzJsDate @map("expires_at")
+  createdAt TimestamptzJsDate @default(now()) @map("created_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("sessions")
+}
+
+model Token {
+  id        Uuid              @id @onCreate(uuid())
+  userId    Uuid              @map("user_id")
+  type      TokenType
+  tokenHash Varchar(64)       @unique @map("token_hash")
+  expiresAt TimestamptzJsDate @map("expires_at")
+  createdAt TimestamptzJsDate @default(now()) @map("created_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, type])
+  @@map("tokens")
+}
+
+model OutboxEvent {
+  id          Uuid               @id @onCreate(uuid())
+  eventType   Varchar(100)       @map("event_type")
+  payload     Json
+  status      OutboxStatus       @default(PENDING)
+  attempts    Int                @default(0)
+  maxAttempts Int                @default(5) @map("max_attempts")
+  nextRetryAt TimestamptzJsDate  @default(now()) @map("next_retry_at")
+  lastError   String?            @map("last_error")
+  publishedAt TimestamptzJsDate? @map("published_at")
+  createdAt   TimestamptzJsDate  @default(now()) @map("created_at")
+  updatedAt   TimestamptzJsDate  @onCreate(now()) @onUpdate(now()) @map("updated_at")
+
+  @@index([status, nextRetryAt, createdAt])
+  @@map("outbox_events")
+}

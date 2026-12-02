@@ -1,0 +1,164 @@
+[
+  {
+    "id": "schema.public",
+    "label": "Create schema \"public\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres"
+    },
+    "precheck": [],
+    "execute": [
+      {
+        "description": "Create schema \"public\"",
+        "sql": "CREATE SCHEMA IF NOT EXISTS \"public\"",
+        "params": []
+      }
+    ],
+    "postcheck": []
+  },
+  {
+    "id": "table.subscriptions",
+    "label": "Create table \"subscriptions\"",
+    "summary": "Creates table \"subscriptions\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "table",
+        "name": "subscriptions"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure table \"subscriptions\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"subscriptions\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "table \"subscriptions\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create table \"subscriptions\"",
+        "sql": "CREATE TABLE \"public\".\"subscriptions\" (\n  \"created_at\" timestamptz DEFAULT (now()) NOT NULL,\n  \"current_credits\" int4 NOT NULL,\n  \"expire_at\" timestamptz,\n  \"id\" uuid NOT NULL,\n  \"last_refresh_date\" timestamptz NOT NULL,\n  \"plan_type\" text DEFAULT 'FREE' NOT NULL,\n  \"updated_at\" timestamptz NOT NULL,\n  \"user_id\" uuid NOT NULL,\n  PRIMARY KEY (\"id\"),\n  CONSTRAINT \"subscriptions_plan_type_check_868f1ab2\" CHECK (\"plan_type\" IN ('FREE', 'PLUS'))\n)",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify table \"subscriptions\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3))) AS \"result\"",
+        "params": [
+          "\"public\".\"subscriptions\"",
+          "r",
+          "p"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "table \"subscriptions\""
+        }
+      }
+    ]
+  },
+  {
+    "id": "unique.subscriptions.subscriptions_user_id_key",
+    "label": "Add unique constraint on \"subscriptions\" (user_id)",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "unique",
+        "name": "subscriptions_user_id_key",
+        "table": "subscriptions"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure constraint \"subscriptions_user_id_key\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "subscriptions_user_id_key",
+          "public",
+          "\"public\".\"subscriptions\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "constraint \"subscriptions_user_id_key\" on \"subscriptions\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add unique constraint \"subscriptions_user_id_key\"",
+        "sql": "ALTER TABLE \"public\".\"subscriptions\" ADD CONSTRAINT \"subscriptions_user_id_key\" UNIQUE (\"user_id\")"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify unique constraint \"subscriptions_user_id_key\" exists on (user_id)",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4 AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"conkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"conrelid\" AND key_attribute.attnum = key_column.attnum) = ($5)::jsonb)) AS \"result\"",
+        "params": [
+          "subscriptions_user_id_key",
+          "public",
+          "\"public\".\"subscriptions\"",
+          "u",
+          "[\"user_id\"]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.subscriptions.subscriptions_last_refresh_date_idx_47fa8eb8",
+    "label": "Create index \"subscriptions_last_refresh_date_idx_47fa8eb8\" on \"subscriptions\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "subscriptions_last_refresh_date_idx_47fa8eb8",
+        "table": "subscriptions"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"subscriptions_last_refresh_date_idx_47fa8eb8\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"subscriptions_last_refresh_date_idx_47fa8eb8\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"subscriptions_last_refresh_date_idx_47fa8eb8\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"subscriptions_last_refresh_date_idx_47fa8eb8\"",
+        "sql": "CREATE INDEX \"subscriptions_last_refresh_date_idx_47fa8eb8\" ON \"public\".\"subscriptions\" (\"last_refresh_date\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"subscriptions_last_refresh_date_idx_47fa8eb8\" exists on \"subscriptions\" with the planned definition",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND NOT (\"i\".\"indisunique\") AND \"m\".\"amname\" = $5 AND (\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
+        "params": [
+          "\"public\".\"subscriptions_last_refresh_date_idx_47fa8eb8\"",
+          "i",
+          "I",
+          "\"public\".\"subscriptions\"",
+          "btree",
+          "[\"last_refresh_date\"]"
+        ]
+      }
+    ]
+  }
+]

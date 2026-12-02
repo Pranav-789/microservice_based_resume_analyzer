@@ -1,0 +1,99 @@
+[
+  {
+    "id": "table.outbox_events",
+    "label": "Create table \"outbox_events\"",
+    "summary": "Creates table \"outbox_events\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "table",
+        "name": "outbox_events"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure table \"outbox_events\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"outbox_events\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "table \"outbox_events\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create table \"outbox_events\"",
+        "sql": "CREATE TABLE \"public\".\"outbox_events\" (\n  \"attempts\" int4 DEFAULT 0 NOT NULL,\n  \"created_at\" timestamptz DEFAULT (now()) NOT NULL,\n  \"event_type\" character varying(100) NOT NULL,\n  \"id\" uuid NOT NULL,\n  \"last_error\" text,\n  \"max_attempts\" int4 DEFAULT 5 NOT NULL,\n  \"next_retry_at\" timestamptz DEFAULT (now()) NOT NULL,\n  \"payload\" json NOT NULL,\n  \"published_at\" timestamptz,\n  \"status\" text DEFAULT 'PENDING' NOT NULL,\n  \"updated_at\" timestamptz NOT NULL,\n  PRIMARY KEY (\"id\"),\n  CONSTRAINT \"outbox_events_status_check_781015e8\" CHECK (\"status\" IN ('PENDING', 'PUBLISHED', 'FAILED'))\n)",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify table \"outbox_events\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3))) AS \"result\"",
+        "params": [
+          "\"public\".\"outbox_events\"",
+          "r",
+          "p"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "table \"outbox_events\""
+        }
+      }
+    ]
+  },
+  {
+    "id": "index.outbox_events.outbox_events_status_next_retry_at_created_at_idx_bd221996",
+    "label": "Create index \"outbox_events_status_next_retry_at_created_at_idx_bd221996\" on \"outbox_events\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "outbox_events_status_next_retry_at_created_at_idx_bd221996",
+        "table": "outbox_events"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"outbox_events_status_next_retry_at_created_at_idx_bd221996\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"outbox_events_status_next_retry_at_created_at_idx_bd221996\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"outbox_events_status_next_retry_at_created_at_idx_bd221996\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"outbox_events_status_next_retry_at_created_at_idx_bd221996\"",
+        "sql": "CREATE INDEX \"outbox_events_status_next_retry_at_created_at_idx_bd221996\" ON \"public\".\"outbox_events\" (\"status\", \"next_retry_at\", \"created_at\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"outbox_events_status_next_retry_at_created_at_idx_bd221996\" exists on \"outbox_events\" with the planned definition",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND NOT (\"i\".\"indisunique\") AND \"m\".\"amname\" = $5 AND (\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
+        "params": [
+          "\"public\".\"outbox_events_status_next_retry_at_created_at_idx_bd221996\"",
+          "i",
+          "I",
+          "\"public\".\"outbox_events\"",
+          "btree",
+          "[\"status\",\"next_retry_at\",\"created_at\"]"
+        ]
+      }
+    ]
+  }
+]

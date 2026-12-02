@@ -1,0 +1,21 @@
+// use prisma-8
+// contract.prisma
+
+enum PlanType {
+  FREE
+  PLUS
+}
+
+model Subscription {
+  id              Uuid               @id @onCreate(uuid())
+  userId          Uuid               @unique @map("user_id")
+  planType        PlanType           @default(FREE) @map("plan_type")
+  currentCredits  Int                @map("current_credits")
+  lastRefreshDate TimestamptzJsDate  @map("last_refresh_date")
+  expireAt        TimestamptzJsDate? @map("expire_at")
+  createdAt       TimestamptzJsDate  @default(now()) @map("created_at")
+  updatedAt       TimestamptzJsDate  @onCreate(now()) @onUpdate(now()) @map("updated_at")
+
+  @@index([lastRefreshDate])
+  @@map("subscriptions")
+}

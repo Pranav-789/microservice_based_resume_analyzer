@@ -1,0 +1,21 @@
+[
+    {
+        "name": "authService",
+        "context": ["/api/auth"],
+        "target": "http://localhost:8001",
+        "pathRewrite": {}
+    },
+
+    {
+        "name": "coreService",
+        "context": ["/api/core"],
+        "target": "http://localhost:8002",
+        "pathRewrite": {}
+    },
+    {
+        "name": "paymentService",
+        "context": ["/api/payments"],
+        "target": "http://localhost:8003",
+        "pathRewrite": {}
+    }
+]
