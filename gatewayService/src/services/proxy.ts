@@ -1,7 +1,8 @@
 import { Request } from "express";
 import { RouteConfig } from "../routes/routes.types";
+import { AccessTokenPayload } from "../utils/jwt";
 
-export async function proxyRequest(req: Request, route: RouteConfig): Promise<Response>{
+export async function proxyRequest(req: Request, route: RouteConfig, user?: AccessTokenPayload): Promise<Response>{
     
     const servicePath = Object.entries(route.pathRewrite).reduce(
         (path, [pattern, replacement]) =>
@@ -22,10 +23,25 @@ export async function proxyRequest(req: Request, route: RouteConfig): Promise<Re
 
     const headers = new Headers();
 
-    for(const [key, value] of Object.entries(req.headers)){
-        if(value && !["host", "content-length", "connection"].includes(key.toLowerCase())){
+    const HOP_OR_TRUSTED_HEADERS = [
+        "host",
+        "content-length",
+        "connection",
+        "x-user-id",
+        "x-user-email",
+        "x-user-role",
+    ];
+
+    for (const [key, value] of Object.entries(req.headers)) {
+        if (value && !HOP_OR_TRUSTED_HEADERS.includes(key.toLowerCase())) {
             headers.set(key, Array.isArray(value) ? value.join(", ") : value);
         }
+    }
+
+    if (user) {
+        headers.set("x-user-id", user.userId);
+        headers.set("x-user-email", user.email);
+        headers.set("x-user-role", user.role);
     }
 
     const body = ["GET", "HEAD"].includes(req.method) || !Buffer.isBuffer(req.body) ? undefined: new Uint8Array(req.body);

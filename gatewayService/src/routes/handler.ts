@@ -3,6 +3,7 @@ import { findRoute } from "./routeResolver";
 import { RouteConfig } from "./routes.types";
 import routes from "../config/routes.json";
 import { proxyRequest } from "../services/proxy";
+import { AccessTokenPayload, verifyAccessToken } from "../utils/jwt";
 
 async function handler(req: Request, res: Response){
     try {
@@ -14,7 +15,22 @@ async function handler(req: Request, res: Response){
         });
     }
 
-    const response = await proxyRequest(req, route);
+    let user: AccessTokenPayload | undefined;
+
+    if (route.requiresAuth) {
+        const authHeader = req.headers.authorization;
+        if (!authHeader?.startsWith('Bearer ')) {
+            return res.status(401).json({ message: 'Missing or invalid Authorization header' });
+        }
+
+        try {
+            user = await verifyAccessToken(authHeader.slice(7).trim());
+        } catch {
+            return res.status(401).json({ message: 'Invalid or expired token' });
+        }
+    }
+
+    const response = await proxyRequest(req, route, user);
 
     res.status(response.status);
 

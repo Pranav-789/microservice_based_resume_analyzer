@@ -10,12 +10,14 @@
         "name": "coreService",
         "context": ["/api/core"],
         "target": "http://localhost:8002",
-        "pathRewrite": {}
+        "pathRewrite": {},
+        "requiresAuth": true
     },
     {
         "name": "paymentService",
         "context": ["/api/payments"],
         "target": "http://localhost:8003",
-        "pathRewrite": {}
+        "pathRewrite": {},
+        "requiresAuth": true
     }
 ]

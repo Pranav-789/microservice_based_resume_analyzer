@@ -3,5 +3,6 @@ export interface RouteConfig{
     context: string[];
     target: string;
     pathRewrite: Record<string, string>;
+    requiresAuth?:boolean
 }
 

@@ -1,3 +1,4 @@
+import 'dotenv/config';
 import crypto from 'node:crypto';
 import { SignJWT, jwtVerify, JWTPayload } from 'jose';
 
@@ -10,7 +11,15 @@ export const TokenType = {
 
 export type TokenType = (typeof TokenType)[keyof typeof TokenType];
 
-const JWT_SECRET = new TextEncoder().encode(process.env.JWT_SECRET!);
+const rawPrivateKey = process.env.RS_PRIVATE_KEY?.replace(/\\n/g, '\n');
+const rawPublicKey = process.env.RS_PUBLIC_KEY?.replace(/\\n/g, '\n');
+
+if (!rawPrivateKey || !rawPublicKey) {
+    throw new Error('RS_PRIVATE_KEY and RS_PUBLIC_KEY must be set');
+}
+
+const privateKey = crypto.createPrivateKey(rawPrivateKey);
+const publicKey = crypto.createPublicKey(rawPublicKey);
 
 const TTL_SECONDS: Record<TokenType, number> = {
     refresh: 7*24*60*60,
@@ -39,12 +48,12 @@ export async function createDbBackendToken(
         userId: payload.userId,
         type,
         ...(payload.email && {email: payload.email}),
-    }).setProtectedHeader({alg:'HS256'})
+    }).setProtectedHeader({alg:'RS256'})
       .setSubject(payload.userId)
       .setJti(crypto.randomUUID())
       .setIssuedAt()
       .setExpirationTime(expiresAt)
-      .sign(JWT_SECRET);
+      .sign(privateKey);
 
     const tokenHash = hashToken(rawToken);
 
@@ -59,11 +68,11 @@ export async function createAccessToken(
         email: payload.email,
         role: payload.role,
         type: 'access',
-    }).setProtectedHeader({alg: "HS256"})
+    }).setProtectedHeader({alg: "RS256"})
       .setSubject(payload.userId)
       .setIssuedAt()
       .setExpirationTime('15m')
-      .sign(JWT_SECRET);
+      .sign(privateKey);
 }
 
 export async function createSessionToken(){
@@ -77,6 +86,8 @@ export async function createSessionToken(){
 export async function verifyJwtToken<T extends JWTPayload>(
     token: string
 ): Promise<T>{
-    const {payload} = await jwtVerify(token, JWT_SECRET);
+    const {payload} = await jwtVerify(token, publicKey, {
+        algorithms: ['RS256'],
+    });
     return payload as T;
 }
