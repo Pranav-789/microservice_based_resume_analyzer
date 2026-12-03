@@ -12,13 +12,27 @@ export async function createDefaultSubscription(userId: string) {
         return existing;
     }
 
-    return db.orm.public.Subscription.create({
-        userId,
-        planType: "FREE",
-        currentCredits: PLAN_CONFIG.FREE.creditLimit,
-        lastRefreshDate: new Date(),
-        expireAt: null,
-    });
+    try {
+        return await db.orm.public.Subscription.create({
+            userId,
+            planType: "FREE",
+            currentCredits: PLAN_CONFIG.FREE.creditLimit,
+            lastRefreshDate: new Date(),
+            expireAt: null,
+        });
+    } catch (error: unknown) {
+        const sqlState = (error as { sqlState?: string })?.sqlState;
+        const causeCode = (error as { cause?: { code?: string } })?.cause?.code;
+
+        if (sqlState === "23505" || causeCode === "23505") {
+            const created = await db.orm.public.Subscription
+                .where({ userId })
+                .first();
+            if (created) return created;
+        }
+
+        throw error;
+    }
 }
 
 export async function refreshDailyCredits(): Promise<{
