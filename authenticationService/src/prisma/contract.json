@@ -295,6 +295,13 @@
                   "kind": "scalar"
                 }
               },
+              "familyId": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/uuid@1",
+                  "kind": "scalar"
+                }
+              },
               "id": {
                 "nullable": false,
                 "type": {
@@ -310,6 +317,23 @@
                   "typeParams": {
                     "length": 45
                   }
+                }
+              },
+              "previousTokenHash": {
+                "nullable": true,
+                "type": {
+                  "codecId": "sql/varchar@1",
+                  "kind": "scalar",
+                  "typeParams": {
+                    "length": 64
+                  }
+                }
+              },
+              "revokedAt": {
+                "nullable": true,
+                "type": {
+                  "codecId": "pg/timestamptz-date@1",
+                  "kind": "scalar"
                 }
               },
               "tokenHash": {
@@ -363,11 +387,20 @@
                 "expiresAt": {
                   "column": "expires_at"
                 },
+                "familyId": {
+                  "column": "family_id"
+                },
                 "id": {
                   "column": "id"
                 },
                 "ipAddress": {
                   "column": "ip_address"
+                },
+                "previousTokenHash": {
+                  "column": "previous_token_hash"
+                },
+                "revokedAt": {
+                  "column": "revoked_at"
                 },
                 "tokenHash": {
                   "column": "token_hash"
@@ -849,6 +882,11 @@
                   "dataType": "pg/timestamptz",
                   "nullable": false
                 },
+                "family_id": {
+                  "codecId": "pg/uuid@1",
+                  "dataType": "pg/uuid",
+                  "nullable": false
+                },
                 "id": {
                   "codecId": "pg/uuid@1",
                   "dataType": "pg/uuid",
@@ -861,6 +899,19 @@
                   "typeParams": {
                     "length": 45
                   }
+                },
+                "previous_token_hash": {
+                  "codecId": "sql/varchar@1",
+                  "dataType": "pg/varchar",
+                  "nullable": true,
+                  "typeParams": {
+                    "length": 64
+                  }
+                },
+                "revoked_at": {
+                  "codecId": "pg/timestamptz-date@1",
+                  "dataType": "pg/timestamptz",
+                  "nullable": true
                 },
                 "token_hash": {
                   "codecId": "sql/varchar@1",
@@ -904,6 +955,22 @@
                 }
               ],
               "indexes": [
+                {
+                  "columns": [
+                    "family_id"
+                  ],
+                  "name": "sessions_family_id_idx_027b534e",
+                  "prefix": "sessions_family_id_idx",
+                  "unique": false
+                },
+                {
+                  "columns": [
+                    "previous_token_hash"
+                  ],
+                  "name": "sessions_previous_token_hash_idx_a9852ff3",
+                  "prefix": "sessions_previous_token_hash_idx",
+                  "unique": false
+                },
                 {
                   "columns": [
                     "user_id"
@@ -1132,10 +1199,10 @@
         "kind": "postgres-schema"
       }
     },
-    "storageHash": "edbedc0b1679e20ec9d7cc39a44186bd22211527c911798cd532ad7e2b43897e"
+    "storageHash": "7ea3c330197990e77b2455c894ccc44830a44d0cd2651c855f0fdc17890dbfa1"
   },
   "execution": {
-    "executionHash": "80808c6f5871ee1911e120f23c46c856d48d0fc08df5957e66d35a9997308781",
+    "executionHash": "03e1da09e56d88ddc5a183f582116d8a41c778e4e2448d617d580d21e66fcdbe",
     "mutations": {
       "defaults": [
         {
@@ -1172,6 +1239,17 @@
           "ref": {
             "entry": "outbox_events",
             "field": "updated_at",
+            "namespace": "public"
+          }
+        },
+        {
+          "onCreate": {
+            "id": "uuidv4",
+            "kind": "generator"
+          },
+          "ref": {
+            "entry": "sessions",
+            "field": "family_id",
             "namespace": "public"
           }
         },

@@ -16,14 +16,34 @@ export async function validateRefreshToken(
 
     const session = await db.orm.public.Session.where({tokenHash}).first();
 
-    if(!session){
+    if (!session) {
+        const reusedSession = await db.orm.public.Session
+            .where({ previousTokenHash: tokenHash })
+            .first();
+
+        if (reusedSession) {
+            await db.orm.public.Session
+                .where({ familyId: reusedSession.familyId })
+                .update({ revokedAt: new Date() });
+        }
+
         res.clearCookie("refresh_token", {
             httpOnly: true,
             sameSite: "lax" as const,
             secure: process.env.NODE_ENV === "production",
         });
 
-        return res.status(401).json({error: "Invalid refresh token"});
+        return res.status(401).json({ error: "Invalid refresh token" });
+    }
+
+    if (session.revokedAt !== null) {
+        res.clearCookie("refresh_token", {
+            httpOnly: true,
+            sameSite: "lax" as const,
+            secure: process.env.NODE_ENV === "production",
+        });
+
+        return res.status(401).json({ error: "Refresh token revoked" });
     }
 
     if(session.expiresAt <= new Date()){
@@ -51,6 +71,8 @@ export async function validateRefreshToken(
         id: session.id,
         userId: session.userId,
         expiresAt: session.expiresAt,
+        familyId: session.familyId,
+        tokenHash: session.tokenHash
     };
     req.authUser = user;
 

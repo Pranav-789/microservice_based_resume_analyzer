@@ -19,6 +19,8 @@ export interface AccessTokenPayload extends JWTPayload {
 export async function verifyAccessToken(token: string): Promise<AccessTokenPayload> {
     const { payload } = await jwtVerify<AccessTokenPayload>(token, publicKey, {
         algorithms: ['RS256'],
+        issuer: "auth-service",
+        audience: "project2-api"
     });
 
     if (payload.type !== 'access' || !payload.userId) {

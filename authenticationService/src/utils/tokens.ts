@@ -49,6 +49,8 @@ export async function createDbBackendToken(
         type,
         ...(payload.email && {email: payload.email}),
     }).setProtectedHeader({alg:'RS256'})
+      .setIssuer("auth-service")
+      .setAudience("project2-api")
       .setSubject(payload.userId)
       .setJti(crypto.randomUUID())
       .setIssuedAt()
@@ -69,6 +71,8 @@ export async function createAccessToken(
         role: payload.role,
         type: 'access',
     }).setProtectedHeader({alg: "RS256"})
+      .setIssuer("auth-service")
+      .setAudience("project2-api")
       .setSubject(payload.userId)
       .setIssuedAt()
       .setExpirationTime('15m')
@@ -88,6 +92,8 @@ export async function verifyJwtToken<T extends JWTPayload>(
 ): Promise<T>{
     const {payload} = await jwtVerify(token, publicKey, {
         algorithms: ['RS256'],
+        issuer: "auth-service",
+        audience: "project2-api",
     });
     return payload as T;
 }

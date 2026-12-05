@@ -36,15 +36,15 @@ export async function signup(req:Request, res: Response) {
             });
         }
 
-        if(username === null || username == undefined){
+        if (typeof username !== "string" || !username.trim()) {
             return res.status(400).json({
-                error: "Username is required"
+                error: "Username is required",
             });
         }
 
-        if(username.trim().length > 150){
+        if (username.trim().length > 150) {
             return res.status(400).json({
-                error: "Username must be of less than 150 characters"
+                error: "Username must be of less than 150 characters",
             });
         }
 
@@ -63,33 +63,45 @@ export async function signup(req:Request, res: Response) {
             parallelism: 1,
         });
 
-        const user = await db.orm.public.User.create({
-            email: normalizedEmail,
-            passwordHash,
-            username: username.trim()
+        const { user, tokenData, newUser } = await db.transaction(async (tx) => {
+            const createdUser = await tx.orm.public.User.create({
+                email: normalizedEmail,
+                passwordHash,
+                username: username.trim(),
+            });
+
+            const verificationToken = await createDbBackendToken(TokenType.emailVerification, {
+                userId: createdUser.id,
+                email: createdUser.email,
+            });
+
+            await tx.orm.public.Token.create({
+                userId: createdUser.id,
+                tokenHash: verificationToken.tokenHash,
+                type: TokenType.emailVerification,
+                expiresAt: verificationToken.expiresAt,
+            });
+
+            const safeUser = await tx.orm.public.User
+                .where({ id: createdUser.id })
+                .select('id', 'email', 'username', 'role', 'emailVerifiedAt', 'createdAt')
+                .first();
+
+            return { user: createdUser, tokenData: verificationToken, newUser: safeUser };
         });
 
-        const tokenData = await createDbBackendToken(TokenType.emailVerification, {
-            userId: user.id,
-            email: user.email,
-        });
-
-        await db.orm.public.Token.create({
-            userId: user.id,   
-            tokenHash: tokenData.tokenHash,
-            type: TokenType.emailVerification,
-            expiresAt: tokenData.expiresAt,
-        })
-
-        await sendVerificationEmail(user.email, user.username as string, tokenData.rawToken);
-
-        const newUser = await db.orm.public.User
-            .where({ email: normalizedEmail })
-            .select('id', 'email', 'username', 'role', 'emailVerifiedAt', 'createdAt')
-            .first();
+        let emailSent = true;
+        try {
+            await sendVerificationEmail(user.email, user.username as string, tokenData.rawToken);
+        } catch (mailError) {
+            emailSent = false;
+            console.error("Failed to send verification email during signup:", mailError);
+        }
 
         return res.status(201).json({
-            message: "Account created successfully, please verify your email",
+            message: emailSent
+                ? "Account created successfully, please verify your email"
+                : "Account created, but verification email failed to send. Please use /resend-verification.",
             newUser
         });
 
@@ -143,8 +155,14 @@ export async function googleCallback(req: Request, res: Response) {
         const storedState = req.cookies?.oauth_state;
         const codeVerifier = req.cookies?.oauth_code_verifier;
 
-        res.clearCookie("oauth_state");
-        res.clearCookie("oauth_code_verifier");
+        const clearOAuthCookieOpts = {
+            httpOnly: true,
+            sameSite: "lax" as const,
+            secure: process.env.NODE_ENV === "production",
+        };    
+
+        res.clearCookie("oauth_state", clearOAuthCookieOpts);
+        res.clearCookie("oauth_code_verifier", clearOAuthCookieOpts);
 
         if (
             typeof code !== "string" ||
@@ -257,7 +275,12 @@ export async function googleCallback(req: Request, res: Response) {
             }else if(!foundUser.emailVerifiedAt){
                 foundUser = await tx.orm.public.User
                     .where({ id: foundUser.id })
-                    .update({ emailVerifiedAt: new Date() });
+                    .update({ emailVerifiedAt: new Date(), passwordHash: null });
+                if(!foundUser){
+                    throw new Error("Failed to update user");
+                }
+                await tx.orm.public.Token.where({ userId: foundUser.id }).delete();
+                await tx.orm.public.Session.where({ userId: foundUser.id }).delete();
             }
 
             if (!foundUser) {
@@ -339,12 +362,26 @@ export async function refreshToken(req: Request, res: Response){
 
         const newSession = await createSessionToken();
 
-        await db.orm.public.Session.where({id: req.session.id}).update({
-            tokenHash: newSession.tokenHash,
-            expiresAt: newSession.expiresAt,
-            userAgent: req.get("user-agent") ?? null,
-            ipAddress: req.ip?.slice(0, 45) ?? null,
-        });
+        const rotated = await db.orm.public.Session
+            .where({
+                id: req.session.id,
+                tokenHash: req.session.tokenHash,
+                revokedAt: null,
+            })
+            .update({
+                tokenHash: newSession.tokenHash,
+                previousTokenHash: req.session.tokenHash,
+                expiresAt: newSession.expiresAt,
+                userAgent: req.get("user-agent") ?? null,
+                ipAddress: req.ip?.slice(0, 45) ?? null,
+            });
+
+        if (!rotated) {
+            await db.orm.public.Session
+                .where({ familyId: req.session.familyId })
+                .update({ revokedAt: new Date() });
+            return res.status(401).json({ error: "Refresh token reuse detected" });
+        }
 
         const accessToken = await createAccessToken({
             userId: req.authUser.id,
@@ -394,9 +431,7 @@ export async function login(req: Request, res: Response) {
         }
 
         if (!user.passwordHash) {
-            return res.status(400).json({
-                error: "This account uses Google login. Please sign in with Google.",
-            });
+            return res.status(401).json({ error: "Invalid email or password" });
         }
 
         const isValidPassword = await verify(user.passwordHash, password);
@@ -462,13 +497,9 @@ export async function forgotPassword(req: Request, res: Response) {
 
         const user = await db.orm.public.User.where({ email: normalizedEmail }).first();
 
-        if (!user) {
-            return res.status(404).json({ error: "Account not found" });
-        }
-
-        if (!user.passwordHash) {
+        if (!user || !user.passwordHash) {
             return res.status(400).json({
-                error: "This account uses Google login. Please sign in with Google.",
+                message: "If an account exists, a password reset link has been sent.",
             });
         }
 
@@ -550,12 +581,19 @@ export async function resetPassword(req: Request, res: Response) {
             parallelism: 1,
         });
 
-        await db.orm.public.User
-            .where({ id: tokenRecord.userId })
-            .update({ passwordHash });
+        await db.transaction(async (tx) => {
+            await tx.orm.public.User
+                .where({ id: tokenRecord.userId })
+                .update({ passwordHash });
 
-        await db.orm.public.Token.where({ id: tokenRecord.id }).delete();
-        await db.orm.public.Session.where({ userId: tokenRecord.userId }).delete();
+            await tx.orm.public.Token
+                .where({ id: tokenRecord.id })
+                .delete();
+
+            await tx.orm.public.Session
+                .where({ userId: tokenRecord.userId })
+                .delete();
+        });
 
         res.clearCookie("refresh_token", {
             httpOnly: true,
@@ -592,47 +630,47 @@ export async function verifyEmail(req: Request, res: Response) {
         }
 
         const tokenHash = hashToken(token);
-        const tokenRecord = await db.orm.public.Token
-            .where({ tokenHash, type: TokenType.emailVerification })
-            .first();
+        const result = await db.transaction(async (tx) => {
+            const tokenRecord = await tx.orm.public.Token
+                .where({ tokenHash, type: TokenType.emailVerification })
+                .first();
 
-        if (!tokenRecord) {
-            return res.status(400).json({ error: "Invalid or expired verification token" });
-        }
+            if (!tokenRecord) {
+                return { status: 400 as const, error: "Invalid or expired verification token" };
+            }
 
-        if (tokenRecord.expiresAt <= new Date()) {
-            await db.orm.public.Token.where({ id: tokenRecord.id }).delete();
-            return res.status(400).json({ error: "Verification token has expired" });
-        }
+            if (tokenRecord.expiresAt <= new Date()) {
+                await tx.orm.public.Token.where({ id: tokenRecord.id }).delete();
+                return { status: 400 as const, error: "Verification token has expired" };
+            }
 
-        await db.transaction(async (tx) => {
-            const user = await tx.orm.public.User
-            .where({ id: tokenRecord.userId })
-            .first();
-
-            const wasUnverified = user && !user.emailVerifiedAt;
-
-            await tx.orm.public.User
-                .where({id: tokenRecord.userId})
-                .update({emailVerifiedAt: new Date()});
+            const verifiedUser = await tx.orm.public.User
+                .where({ id: tokenRecord.userId, emailVerifiedAt: null })
+                .update({ emailVerifiedAt: new Date() });
 
             await tx.orm.public.Token
-                .where({id: tokenRecord.id})
+                .where({ id: tokenRecord.id })
                 .delete();
 
-            if(wasUnverified){
+            if (verifiedUser) {
                 await tx.orm.public.OutboxEvent.create({
                     eventType: "user.created",
                     payload: {
-                        userId: user.id,
-                        email: user.email,
+                        userId: verifiedUser.id,
+                        email: verifiedUser.email,
                         createdAt: new Date().toISOString(),
                     },
                 });
             }
+
+            return { status: 200 as const, message: "Email verified successfully" };
         });
 
-        return res.status(200).json({ message: "Email verified successfully" });
+        if ("error" in result) {
+            return res.status(result.status).json({ error: result.error });
+        }
+
+        return res.status(result.status).json({ message: result.message });
     } catch (error) {
         console.error("Verify email error:", error);
         return res.status(500).json({ error: "Internal server error" });
@@ -654,12 +692,8 @@ export async function resendVerification(req: Request, res: Response) {
 
         const user = await db.orm.public.User.where({ email: normalizedEmail }).first();
 
-        if (!user) {
-            return res.status(404).json({ error: "Account not found" });
-        }
-
-        if (user.emailVerifiedAt) {
-            return res.status(400).json({ error: "Email is already verified" });
+        if (!user || user.emailVerifiedAt) {
+            return res.status(200).json({ message: "If an unverified account exists, a verification email has been sent.", });
         }
 
         await db.orm.public.Token

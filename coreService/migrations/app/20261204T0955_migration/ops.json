@@ -1,0 +1,292 @@
+[
+  {
+    "id": "table.processed_events",
+    "label": "Create table \"processed_events\"",
+    "summary": "Creates table \"processed_events\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "table",
+        "name": "processed_events"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure table \"processed_events\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"processed_events\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "table \"processed_events\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create table \"processed_events\"",
+        "sql": "CREATE TABLE \"public\".\"processed_events\" (\n  \"event_id\" uuid NOT NULL,\n  \"event_type\" character varying(100) NOT NULL,\n  \"id\" uuid NOT NULL,\n  \"processed_at\" timestamptz DEFAULT (now()) NOT NULL,\n  PRIMARY KEY (\"id\")\n)",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify table \"processed_events\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3))) AS \"result\"",
+        "params": [
+          "\"public\".\"processed_events\"",
+          "r",
+          "p"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "table \"processed_events\""
+        }
+      }
+    ]
+  },
+  {
+    "id": "table.subscription_upgrades",
+    "label": "Create table \"subscription_upgrades\"",
+    "summary": "Creates table \"subscription_upgrades\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "table",
+        "name": "subscription_upgrades"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure table \"subscription_upgrades\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"subscription_upgrades\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "table \"subscription_upgrades\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create table \"subscription_upgrades\"",
+        "sql": "CREATE TABLE \"public\".\"subscription_upgrades\" (\n  \"created_at\" timestamptz DEFAULT (now()) NOT NULL,\n  \"id\" uuid NOT NULL,\n  \"idempotency_key\" character varying(128) NOT NULL,\n  \"payment_id\" uuid,\n  \"status\" text DEFAULT 'INITIATED' NOT NULL,\n  \"target_plan\" text DEFAULT 'PLUS' NOT NULL,\n  \"updated_at\" timestamptz NOT NULL,\n  \"user_id\" uuid NOT NULL,\n  PRIMARY KEY (\"id\"),\n  CONSTRAINT \"subscription_upgrades_status_check_f68d5a36\" CHECK (\"status\" IN ('INITIATED', 'PAYMENT_PENDING', 'ACTIVATED', 'FAILED')),\n  CONSTRAINT \"subscription_upgrades_target_plan_check_017e51a1\" CHECK (\"target_plan\" IN ('FREE', 'PLUS'))\n)",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify table \"subscription_upgrades\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3))) AS \"result\"",
+        "params": [
+          "\"public\".\"subscription_upgrades\"",
+          "r",
+          "p"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "table \"subscription_upgrades\""
+        }
+      }
+    ]
+  },
+  {
+    "id": "unique.processed_events.processed_events_event_id_key",
+    "label": "Add unique constraint on \"processed_events\" (event_id)",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "unique",
+        "name": "processed_events_event_id_key",
+        "table": "processed_events"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure constraint \"processed_events_event_id_key\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "processed_events_event_id_key",
+          "public",
+          "\"public\".\"processed_events\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "constraint \"processed_events_event_id_key\" on \"processed_events\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add unique constraint \"processed_events_event_id_key\"",
+        "sql": "ALTER TABLE \"public\".\"processed_events\" ADD CONSTRAINT \"processed_events_event_id_key\" UNIQUE (\"event_id\")"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify unique constraint \"processed_events_event_id_key\" exists on (event_id)",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4 AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"conkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"conrelid\" AND key_attribute.attnum = key_column.attnum) = ($5)::jsonb)) AS \"result\"",
+        "params": [
+          "processed_events_event_id_key",
+          "public",
+          "\"public\".\"processed_events\"",
+          "u",
+          "[\"event_id\"]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "unique.subscription_upgrades.subscription_upgrades_payment_id_key",
+    "label": "Add unique constraint on \"subscription_upgrades\" (payment_id)",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "unique",
+        "name": "subscription_upgrades_payment_id_key",
+        "table": "subscription_upgrades"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure constraint \"subscription_upgrades_payment_id_key\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "subscription_upgrades_payment_id_key",
+          "public",
+          "\"public\".\"subscription_upgrades\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "constraint \"subscription_upgrades_payment_id_key\" on \"subscription_upgrades\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add unique constraint \"subscription_upgrades_payment_id_key\"",
+        "sql": "ALTER TABLE \"public\".\"subscription_upgrades\" ADD CONSTRAINT \"subscription_upgrades_payment_id_key\" UNIQUE (\"payment_id\")"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify unique constraint \"subscription_upgrades_payment_id_key\" exists on (payment_id)",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4 AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"conkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"conrelid\" AND key_attribute.attnum = key_column.attnum) = ($5)::jsonb)) AS \"result\"",
+        "params": [
+          "subscription_upgrades_payment_id_key",
+          "public",
+          "\"public\".\"subscription_upgrades\"",
+          "u",
+          "[\"payment_id\"]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "unique.subscription_upgrades.subscription_upgrades_idempotency_key_key",
+    "label": "Add unique constraint on \"subscription_upgrades\" (idempotency_key)",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "unique",
+        "name": "subscription_upgrades_idempotency_key_key",
+        "table": "subscription_upgrades"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure constraint \"subscription_upgrades_idempotency_key_key\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "subscription_upgrades_idempotency_key_key",
+          "public",
+          "\"public\".\"subscription_upgrades\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "constraint \"subscription_upgrades_idempotency_key_key\" on \"subscription_upgrades\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add unique constraint \"subscription_upgrades_idempotency_key_key\"",
+        "sql": "ALTER TABLE \"public\".\"subscription_upgrades\" ADD CONSTRAINT \"subscription_upgrades_idempotency_key_key\" UNIQUE (\"idempotency_key\")"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify unique constraint \"subscription_upgrades_idempotency_key_key\" exists on (idempotency_key)",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4 AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"conkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"conrelid\" AND key_attribute.attnum = key_column.attnum) = ($5)::jsonb)) AS \"result\"",
+        "params": [
+          "subscription_upgrades_idempotency_key_key",
+          "public",
+          "\"public\".\"subscription_upgrades\"",
+          "u",
+          "[\"idempotency_key\"]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.subscription_upgrades.subscription_upgrades_user_id_status_idx_ad5e5afd",
+    "label": "Create index \"subscription_upgrades_user_id_status_idx_ad5e5afd\" on \"subscription_upgrades\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "subscription_upgrades_user_id_status_idx_ad5e5afd",
+        "table": "subscription_upgrades"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"subscription_upgrades_user_id_status_idx_ad5e5afd\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"subscription_upgrades_user_id_status_idx_ad5e5afd\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"subscription_upgrades_user_id_status_idx_ad5e5afd\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"subscription_upgrades_user_id_status_idx_ad5e5afd\"",
+        "sql": "CREATE INDEX \"subscription_upgrades_user_id_status_idx_ad5e5afd\" ON \"public\".\"subscription_upgrades\" (\"user_id\", \"status\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"subscription_upgrades_user_id_status_idx_ad5e5afd\" exists on \"subscription_upgrades\" with the planned definition",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND NOT (\"i\".\"indisunique\") AND \"m\".\"amname\" = $5 AND (\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
+        "params": [
+          "\"public\".\"subscription_upgrades_user_id_status_idx_ad5e5afd\"",
+          "i",
+          "I",
+          "\"public\".\"subscription_upgrades\"",
+          "btree",
+          "[\"user_id\",\"status\"]"
+        ]
+      }
+    ]
+  }
+]

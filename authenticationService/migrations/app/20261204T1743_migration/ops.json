@@ -1,0 +1,301 @@
+[
+  {
+    "id": "column.public.sessions.previous_token_hash",
+    "label": "Add column \"previous_token_hash\" to \"sessions\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "column",
+        "name": "previous_token_hash",
+        "table": "sessions"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure column \"previous_token_hash\" is missing",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "sessions",
+          "previous_token_hash"
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "column \"previous_token_hash\" on \"sessions\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add column \"previous_token_hash\"",
+        "sql": "ALTER TABLE \"public\".\"sessions\" ADD COLUMN \"previous_token_hash\" character varying(64)"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify column \"previous_token_hash\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "sessions",
+          "previous_token_hash"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "column \"previous_token_hash\" on \"sessions\""
+        }
+      },
+      {
+        "description": "verify column \"previous_token_hash\" has type \"character varying(64)\"",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_attribute\" AS \"a\" INNER JOIN \"pg_class\" AS \"c\" ON \"c\".\"oid\" = \"a\".\"attrelid\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"relnamespace\" WHERE (\"n\".\"nspname\" = $1 AND \"c\".\"relname\" = $2 AND \"a\".\"attname\" = $3 AND (format_type(\"a\".\"atttypid\", \"a\".\"atttypmod\")) = $4 AND NOT (\"a\".\"attisdropped\"))) AS \"result\"",
+        "params": [
+          "public",
+          "sessions",
+          "previous_token_hash",
+          "character varying(64)"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "column.public.sessions.revoked_at",
+    "label": "Add column \"revoked_at\" to \"sessions\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "column",
+        "name": "revoked_at",
+        "table": "sessions"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure column \"revoked_at\" is missing",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "sessions",
+          "revoked_at"
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "column \"revoked_at\" on \"sessions\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add column \"revoked_at\"",
+        "sql": "ALTER TABLE \"public\".\"sessions\" ADD COLUMN \"revoked_at\" timestamptz"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify column \"revoked_at\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "sessions",
+          "revoked_at"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "column \"revoked_at\" on \"sessions\""
+        }
+      },
+      {
+        "description": "verify column \"revoked_at\" has type \"timestamp with time zone\"",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_attribute\" AS \"a\" INNER JOIN \"pg_class\" AS \"c\" ON \"c\".\"oid\" = \"a\".\"attrelid\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"relnamespace\" WHERE (\"n\".\"nspname\" = $1 AND \"c\".\"relname\" = $2 AND \"a\".\"attname\" = $3 AND (format_type(\"a\".\"atttypid\", \"a\".\"atttypmod\")) = $4 AND NOT (\"a\".\"attisdropped\"))) AS \"result\"",
+        "params": [
+          "public",
+          "sessions",
+          "revoked_at",
+          "timestamp with time zone"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "column.sessions.family_id",
+    "label": "Add column family_id to sessions",
+    "summary": "Adds column family_id to table sessions",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "table",
+        "name": "sessions"
+      }
+    },
+    "operationClass": "additive",
+    "precheck": [
+      {
+        "description": "ensure column \"family_id\" is missing",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "sessions",
+          "family_id"
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "column \"family_id\" on \"sessions\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add column \"family_id\"",
+        "sql": "ALTER TABLE \"public\".\"sessions\" ADD COLUMN \"family_id\" uuid DEFAULT ('00000000-0000-0000-0000-000000000000') NOT NULL"
+      },
+      {
+        "description": "drop temporary default from column \"family_id\"",
+        "sql": "ALTER TABLE \"public\".\"sessions\" ALTER COLUMN \"family_id\" DROP DEFAULT"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify column \"family_id\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "sessions",
+          "family_id"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "column \"family_id\" on \"sessions\""
+        }
+      },
+      {
+        "description": "verify column \"family_id\" is NOT NULL",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3 AND \"is_nullable\" = $4)) AS \"result\"",
+        "params": [
+          "public",
+          "sessions",
+          "family_id",
+          "NO"
+        ]
+      },
+      {
+        "description": "verify column \"family_id\" has no default after temporary default removal",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3 AND \"column_default\" IS NOT NULL)) AS \"result\"",
+        "params": [
+          "public",
+          "sessions",
+          "family_id"
+        ]
+      },
+      {
+        "description": "verify column \"family_id\" has type \"uuid\"",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_attribute\" AS \"a\" INNER JOIN \"pg_class\" AS \"c\" ON \"c\".\"oid\" = \"a\".\"attrelid\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"relnamespace\" WHERE (\"n\".\"nspname\" = $1 AND \"c\".\"relname\" = $2 AND \"a\".\"attname\" = $3 AND (format_type(\"a\".\"atttypid\", \"a\".\"atttypmod\")) = $4 AND NOT (\"a\".\"attisdropped\"))) AS \"result\"",
+        "params": [
+          "public",
+          "sessions",
+          "family_id",
+          "uuid"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.sessions.sessions_family_id_idx_027b534e",
+    "label": "Create index \"sessions_family_id_idx_027b534e\" on \"sessions\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "sessions_family_id_idx_027b534e",
+        "table": "sessions"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"sessions_family_id_idx_027b534e\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"sessions_family_id_idx_027b534e\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"sessions_family_id_idx_027b534e\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"sessions_family_id_idx_027b534e\"",
+        "sql": "CREATE INDEX \"sessions_family_id_idx_027b534e\" ON \"public\".\"sessions\" (\"family_id\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"sessions_family_id_idx_027b534e\" exists on \"sessions\" with the planned definition",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND NOT (\"i\".\"indisunique\") AND \"m\".\"amname\" = $5 AND (\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
+        "params": [
+          "\"public\".\"sessions_family_id_idx_027b534e\"",
+          "i",
+          "I",
+          "\"public\".\"sessions\"",
+          "btree",
+          "[\"family_id\"]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.sessions.sessions_previous_token_hash_idx_a9852ff3",
+    "label": "Create index \"sessions_previous_token_hash_idx_a9852ff3\" on \"sessions\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "sessions_previous_token_hash_idx_a9852ff3",
+        "table": "sessions"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"sessions_previous_token_hash_idx_a9852ff3\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"sessions_previous_token_hash_idx_a9852ff3\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"sessions_previous_token_hash_idx_a9852ff3\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"sessions_previous_token_hash_idx_a9852ff3\"",
+        "sql": "CREATE INDEX \"sessions_previous_token_hash_idx_a9852ff3\" ON \"public\".\"sessions\" (\"previous_token_hash\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"sessions_previous_token_hash_idx_a9852ff3\" exists on \"sessions\" with the planned definition",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND NOT (\"i\".\"indisunique\") AND \"m\".\"amname\" = $5 AND (\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
+        "params": [
+          "\"public\".\"sessions_previous_token_hash_idx_a9852ff3\"",
+          "i",
+          "I",
+          "\"public\".\"sessions\"",
+          "btree",
+          "[\"previous_token_hash\"]"
+        ]
+      }
+    ]
+  }
+]

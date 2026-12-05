@@ -8,10 +8,17 @@
 
     {
         "name": "coreService",
-        "context": ["/api/core"],
+        "context": ["/api/core", "/api/subscriptions"],
         "target": "http://localhost:8002",
         "pathRewrite": {},
         "requiresAuth": true
+    },
+    {
+        "name": "paymentWebhook",
+        "context": ["/api/payments/webhook"],
+        "target": "http://localhost:8003",
+        "pathRewrite": {},
+        "requiresAuth": false
     },
     {
         "name": "paymentService",

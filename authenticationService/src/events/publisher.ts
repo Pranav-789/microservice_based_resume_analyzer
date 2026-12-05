@@ -58,23 +58,37 @@ export async function connect(): Promise<void> {
     }
 }
 
-export async function publishUserCreated(data: UserCreatedEvent) {
+const CONFIRM_TIMEOUT_MS = 5000;
+
+export async function publishUserCreated(data: UserCreatedEvent): Promise<void> {
     if (!channel) await connect();
 
-    if (!channel) {
+    const ch = channel;
+    if (!ch) {
         throw new Error("RabbitMQ channel is not initialized");
     }
-    
-    await new Promise<void>((resolve, reject)=>{
-        channel?.sendToQueue(
+
+    await new Promise<void>((resolve, reject) => {
+        let settled = false;
+
+        const timer = setTimeout(() => {
+            if (settled) return;
+            settled = true;
+            reject(new Error("RabbitMQ publish confirmation timed out"));
+        }, CONFIRM_TIMEOUT_MS);
+
+        ch.sendToQueue(
             QUEUE_NAME,
             Buffer.from(JSON.stringify(data)),
             {
                 persistent: true,
                 contentType: "application/json",
             },
-            (err)=>{
-                if(err){
+            (err) => {
+                if (settled) return;
+                settled = true;
+                clearTimeout(timer);
+                if (err) {
                     reject(err);
                     return;
                 }
@@ -83,7 +97,6 @@ export async function publishUserCreated(data: UserCreatedEvent) {
         );
     });
 }
-
 export async function closeRabbitMQ(): Promise<void> {
     try {
         if (channel) {

@@ -1,13 +1,19 @@
-import { Request, Response } from "express";
+import { Request, Response, NextFunction } from "express";
 import { findRoute } from "./routeResolver";
 import { RouteConfig } from "./routes.types";
 import routes from "../config/routes.json";
 import { proxyRequest } from "../services/proxy";
 import { AccessTokenPayload, verifyAccessToken } from "../utils/jwt";
+import path from "node:path";
 
-async function handler(req: Request, res: Response){
+async function handler(req: Request, res: Response, next: NextFunction){
     try {
-     const route = findRoute(req.path, routes as RouteConfig[]);
+    if (req.path.includes("..") || req.originalUrl.includes("..")) {
+        return res.status(400).json({ message: "Invalid request path" });
+    }
+
+    const normalizedPath = path.posix.normalize(req.path);
+    const route = findRoute(normalizedPath, routes as RouteConfig[]);
 
     if(!route){
         return res.status(404).json({
@@ -54,11 +60,14 @@ async function handler(req: Request, res: Response){
     const data = Buffer.from(await response.arrayBuffer());
     res.send(data);
     } catch (error) {
+        if (
+            error instanceof Error &&
+            (error.name === "TimeoutError" || error.name === "AbortError")
+        ) {
+            return next(error);
+        }
         console.error("Gateway proxy error:", error);
-
-        return res.status(502).json({
-            message: "Bad Gateway"
-        });
+        return res.status(502).json({ message: "Bad Gateway" });
     }
 }
 

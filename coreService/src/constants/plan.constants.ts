@@ -7,7 +7,7 @@ export const PLAN_CONFIG = {
     PLUS: {
         creditLimit: 50,
         refreshIntervalDays: 1,
-        costINR: 10
+        costINR: 1
     }
 } as const;
 

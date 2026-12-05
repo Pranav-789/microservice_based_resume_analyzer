@@ -1,5 +1,14 @@
 import nodemailer from "nodemailer";
 
+function escapeHtml(str: string): string {
+    return str
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;")
+        .replace(/'/g, "&#39;");
+}
+
 export const transporter = nodemailer.createTransport({
     host: process.env.SMTP_HOST,
     port: Number(process.env.SMTP_PORT) || 587,
@@ -19,13 +28,14 @@ export const sendVerificationEmail = async (
         `${process.env.FRONTEND_URL}/verify-email?token=${encodeURIComponent(token)}`;
 
     try {
+        const safeUsername = escapeHtml(username);
         const info = await transporter.sendMail({
             from: process.env.SMTP_USER,
             to,
             subject: "Verify your email address",
-            text: `Hello ${username}, verify your email using this link: ${verificationUrl}`,
+            text: `Hello ${safeUsername}, verify your email using this link: ${verificationUrl}`,
             html: `
-                <h2>Hello ${username}!</h2>
+                <h2>Hello ${safeUsername}!</h2>
                 <p>Thanks for registering. Please verify your email address.</p>
                 <a href="${verificationUrl}">Verify Email</a>
                 <p>This link will expire in 24 hours.</p>
@@ -48,13 +58,14 @@ export const sendPasswordResetEmail = async (
         `${process.env.FRONTEND_URL}/reset-password?token=${encodeURIComponent(token)}`;
 
     try {
+        const safeUsername = escapeHtml(username);
         const info = await transporter.sendMail({
             from: process.env.SMTP_USER,
             to,
             subject: "Reset your password",
-            text: `Hello ${username}, reset your password using this link: ${resetUrl}`,
+            text: `Hello ${safeUsername}, reset your password using this link: ${resetUrl}`,
             html: `
-                <h2>Hello ${username}!</h2>
+                <h2>Hello ${safeUsername}!</h2>
                 <p>We received a request to reset your password. Click the link below to set a new password:</p>
                 <a href="${resetUrl}">Reset Password</a>
                 <p>This link will expire in 15 minutes. If you didn't request this, you can safely ignore this email.</p>

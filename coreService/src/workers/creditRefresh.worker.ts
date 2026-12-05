@@ -4,18 +4,18 @@ let timeoutId: NodeJS.Timeout | null = null;
 let isRunning = false;
 let isStopped = true;
 
-function getMsUntilNextMidnight(): number {
+function getMsUntilNextUtcMidnight(): number {
     const now = new Date();
-    const nextMidnight = new Date(
-        now.getFullYear(),
-        now.getMonth(),
-        now.getDate() + 1,
+    const nextUtcMidnight = Date.UTC(
+        now.getUTCFullYear(),
+        now.getUTCMonth(),
+        now.getUTCDate() + 1,
         0,
         0,
         0,
         0
     );
-    return nextMidnight.getTime() - now.getTime();
+    return nextUtcMidnight - now.getTime();
 }
 
 async function runRefresh() {
@@ -36,21 +36,22 @@ async function runRefresh() {
     }
 }
 
-function scheduleNextMidnightRun(): void {
+function scheduleNextUtcMidnightRun(): void {
     if (isStopped) return;
 
-    const delayMs = getMsUntilNextMidnight();
+    const delayMs = getMsUntilNextUtcMidnight();
     timeoutId = setTimeout(async () => {
         timeoutId = null;
         await runRefresh();
-        scheduleNextMidnightRun();
+        scheduleNextUtcMidnightRun();
     }, delayMs);
 }
 
 export function startCreditRefreshWorker(): void {
     if (!isStopped) return;
     isStopped = false;
-    scheduleNextMidnightRun();
+    void runRefresh();
+    scheduleNextUtcMidnightRun();
 }
 
 export function stopCreditRefreshWorker(): void {

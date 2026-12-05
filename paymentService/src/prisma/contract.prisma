@@ -1,21 +1,49 @@
 // use prisma-8
 
-model User {
-  id        Int                @id @default(autoincrement())
-  email     String             @unique
-  username  String?
-  name      String?
-  posts     Post[]
-  createdAt DateTime           @default(now()) @onCreate(now())
-  updatedAt temporal.UpdatedAt
+enum PaymentStatus {
+  PENDING
+  SUCCESS
+  FAILED
 }
 
-model Post {
-  id        Int                @id @default(autoincrement())
-  title     String
-  content   String?
-  author    User               @relation(fields: [authorId], references: [id])
-  authorId  Int
-  createdAt DateTime           @default(now()) @onCreate(now())
-  updatedAt temporal.UpdatedAt
+enum OutboxStatus {
+  PENDING
+  PUBLISHED
+  FAILED
+}
+
+model Payment {
+  id                Uuid              @id @onCreate(uuid())
+  upgradeId         Uuid              @map("upgrade_id")
+  userId            Uuid              @map("user_id")
+  idempotencyKey    Varchar(128)      @unique @map("idempotency_key")
+  provider          Varchar(50)
+  providerOrderId   Varchar(255)      @unique @map("provider_order_id")
+  providerPaymentId Varchar(255)?     @map("provider_payment_id")
+  amount            Int
+  currency          Varchar(10)
+  status            PaymentStatus     @default(PENDING)
+  createdAt         TimestamptzJsDate @default(now()) @map("created_at")
+  updatedAt         TimestamptzJsDate @onCreate(now()) @onUpdate(now()) @map("updated_at")
+
+  @@index([upgradeId])
+  @@index([userId])
+  @@map("payments")
+}
+
+model OutboxEvent {
+  id          Uuid               @id @onCreate(uuid())
+  eventType   Varchar(100)       @map("event_type")
+  payload     Json
+  status      OutboxStatus       @default(PENDING)
+  attempts    Int                @default(0)
+  maxAttempts Int                @default(5) @map("max_attempts")
+  nextRetryAt TimestamptzJsDate  @default(now()) @map("next_retry_at")
+  lastError   String?            @map("last_error")
+  publishedAt TimestamptzJsDate? @map("published_at")
+  createdAt   TimestamptzJsDate  @default(now()) @map("created_at")
+  updatedAt   TimestamptzJsDate  @onCreate(now()) @onUpdate(now()) @map("updated_at")
+
+  @@index([status, nextRetryAt, createdAt])
+  @@map("outbox_events")
 }

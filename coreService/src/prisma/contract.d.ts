@@ -18,9 +18,9 @@ import type {
 } from '@prisma/orm-postgres/contract-types';
 
 export type StorageHash =
-  StorageHashBase<'3a4d4aabd898b82939373c042637c7675dc87ec9c967d7eebe3a0166dd94f30c'>;
+  StorageHashBase<'6673ac48d1fba65b4bbbb6fafcee42e445ac28397f0db8928f805293664d737e'>;
 export type ExecutionHash =
-  ExecutionHashBase<'0d34a357980fb37d9fa7757f2f8d9d085f72e4d155e97f135f3fde2b3c3a267d'>;
+  ExecutionHashBase<'72450ba1e53b7f4acfbfd3d1db0f1af6d8d067258652bcfb6253a2a10ff2a55c'>;
 export type ProfileHash =
   ProfileHashBase<'3916f444a8a17ad749191acf9e08dad97d1a327b88c2f1d45d12f240296aa8b2'>;
 
@@ -276,6 +276,13 @@ type FieldTypeOverrides = {
       readonly Subscription: {
         readonly planType: { readonly output: 'FREE' | 'PLUS'; readonly input: 'FREE' | 'PLUS' };
       };
+      readonly SubscriptionUpgrade: {
+        readonly status: {
+          readonly output: 'INITIATED' | 'PAYMENT_PENDING' | 'ACTIVATED' | 'FAILED';
+          readonly input: 'INITIATED' | 'PAYMENT_PENDING' | 'ACTIVATED' | 'FAILED';
+        };
+        readonly targetPlan: { readonly output: 'FREE' | 'PLUS'; readonly input: 'FREE' | 'PLUS' };
+      };
     };
   };
 };
@@ -297,6 +304,13 @@ export type FieldInputTypes = FieldTypesFromDomain<
 >;
 type ColumnTypeOverrides = {
   readonly public: {
+    readonly subscription_upgrades: {
+      readonly status: {
+        readonly output: 'INITIATED' | 'PAYMENT_PENDING' | 'ACTIVATED' | 'FAILED';
+        readonly input: 'INITIATED' | 'PAYMENT_PENDING' | 'ACTIVATED' | 'FAILED';
+      };
+      readonly target_plan: { readonly output: 'FREE' | 'PLUS'; readonly input: 'FREE' | 'PLUS' };
+    };
     readonly subscriptions: {
       readonly plan_type: { readonly output: 'FREE' | 'PLUS'; readonly input: 'FREE' | 'PLUS' };
     };
@@ -318,6 +332,13 @@ export type StorageColumnInputTypes = ColumnTypesFromStorage<
 >;
 
 export namespace Models {
+  export type public_ProcessedEvent = {
+    eventId: FieldOutputTypes['public']['ProcessedEvent']['eventId'];
+    eventType: FieldOutputTypes['public']['ProcessedEvent']['eventType'];
+    id: FieldOutputTypes['public']['ProcessedEvent']['id'];
+    processedAt: FieldOutputTypes['public']['ProcessedEvent']['processedAt'];
+    readonly [RelationKeys]?: never;
+  };
   export type public_Subscription = {
     createdAt: FieldOutputTypes['public']['Subscription']['createdAt'];
     currentCredits: FieldOutputTypes['public']['Subscription']['currentCredits'];
@@ -329,11 +350,24 @@ export namespace Models {
     userId: FieldOutputTypes['public']['Subscription']['userId'];
     readonly [RelationKeys]?: never;
   };
+  export type public_SubscriptionUpgrade = {
+    createdAt: FieldOutputTypes['public']['SubscriptionUpgrade']['createdAt'];
+    id: FieldOutputTypes['public']['SubscriptionUpgrade']['id'];
+    idempotencyKey: FieldOutputTypes['public']['SubscriptionUpgrade']['idempotencyKey'];
+    paymentId: FieldOutputTypes['public']['SubscriptionUpgrade']['paymentId'];
+    status: FieldOutputTypes['public']['SubscriptionUpgrade']['status'];
+    targetPlan: FieldOutputTypes['public']['SubscriptionUpgrade']['targetPlan'];
+    updatedAt: FieldOutputTypes['public']['SubscriptionUpgrade']['updatedAt'];
+    userId: FieldOutputTypes['public']['SubscriptionUpgrade']['userId'];
+    readonly [RelationKeys]?: never;
+  };
 }
 
 export declare const models: {
   public: {
+    ProcessedEvent: Models.public_ProcessedEvent;
     Subscription: Models.public_Subscription;
+    SubscriptionUpgrade: Models.public_SubscriptionUpgrade;
   };
 };
 
@@ -355,6 +389,116 @@ type ContractBase = Omit<
         readonly kind: 'postgres-schema';
         readonly entries: {
           readonly table: {
+            readonly processed_events: {
+              columns: {
+                readonly event_id: {
+                  readonly dataType: 'pg/uuid';
+                  readonly codecId: 'pg/uuid@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+                readonly event_type: {
+                  readonly dataType: 'pg/varchar';
+                  readonly codecId: 'sql/varchar@1';
+                  readonly nullable: false;
+                  readonly typeParams: { readonly length: 100 };
+                  readonly many: false;
+                };
+                readonly id: {
+                  readonly dataType: 'pg/uuid';
+                  readonly codecId: 'pg/uuid@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+                readonly processed_at: {
+                  readonly dataType: 'pg/timestamptz';
+                  readonly codecId: 'pg/timestamptz-date@1';
+                  readonly nullable: false;
+                  readonly default: { readonly kind: 'function'; readonly expression: 'now()' };
+                  readonly many: false;
+                };
+              };
+              primaryKey: { readonly columns: readonly ['id'] };
+              uniques: readonly [{ readonly columns: readonly ['event_id'] }];
+              indexes: readonly [];
+              foreignKeys: readonly [];
+            };
+            readonly subscription_upgrades: {
+              columns: {
+                readonly created_at: {
+                  readonly dataType: 'pg/timestamptz';
+                  readonly codecId: 'pg/timestamptz-date@1';
+                  readonly nullable: false;
+                  readonly default: { readonly kind: 'function'; readonly expression: 'now()' };
+                  readonly many: false;
+                };
+                readonly id: {
+                  readonly dataType: 'pg/uuid';
+                  readonly codecId: 'pg/uuid@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+                readonly idempotency_key: {
+                  readonly dataType: 'pg/varchar';
+                  readonly codecId: 'sql/varchar@1';
+                  readonly nullable: false;
+                  readonly typeParams: { readonly length: 128 };
+                  readonly many: false;
+                };
+                readonly payment_id: {
+                  readonly dataType: 'pg/uuid';
+                  readonly codecId: 'pg/uuid@1';
+                  readonly nullable: true;
+                  readonly many: false;
+                };
+                readonly status: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: false;
+                  readonly default: {
+                    readonly kind: 'literal';
+                    readonly value: DefaultLiteralValue<'pg/text@1', 'INITIATED'>;
+                  };
+                  readonly many: false;
+                };
+                readonly target_plan: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: false;
+                  readonly default: {
+                    readonly kind: 'literal';
+                    readonly value: DefaultLiteralValue<'pg/text@1', 'PLUS'>;
+                  };
+                  readonly many: false;
+                };
+                readonly updated_at: {
+                  readonly dataType: 'pg/timestamptz';
+                  readonly codecId: 'pg/timestamptz-date@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+                readonly user_id: {
+                  readonly dataType: 'pg/uuid';
+                  readonly codecId: 'pg/uuid@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+              };
+              primaryKey: { readonly columns: readonly ['id'] };
+              uniques: readonly [
+                { readonly columns: readonly ['payment_id'] },
+                { readonly columns: readonly ['idempotency_key'] },
+              ];
+              indexes: readonly [
+                {
+                  readonly name: 'subscription_upgrades_user_id_status_idx_ad5e5afd';
+                  readonly prefix: 'subscription_upgrades_user_id_status_idx';
+                  readonly columns: readonly ['user_id', 'status'];
+                  readonly unique: false;
+                },
+              ];
+              foreignKeys: readonly [];
+            };
             readonly subscriptions: {
               columns: {
                 readonly created_at: {
@@ -429,6 +573,10 @@ type ContractBase = Omit<
               readonly kind: 'valueSet';
               readonly values: readonly ['FREE', 'PLUS'];
             };
+            readonly UpgradeStatus: {
+              readonly kind: 'valueSet';
+              readonly values: readonly ['INITIATED', 'PAYMENT_PENDING', 'ACTIVATED', 'FAILED'];
+            };
           };
         };
       };
@@ -440,6 +588,14 @@ type ContractBase = Omit<
   readonly target: 'postgres';
   readonly targetFamily: 'sql';
   readonly roots: {
+    readonly processed_events: {
+      readonly namespace: 'public' & NamespaceId;
+      readonly model: 'ProcessedEvent';
+    };
+    readonly subscription_upgrades: {
+      readonly namespace: 'public' & NamespaceId;
+      readonly model: 'SubscriptionUpgrade';
+    };
     readonly subscriptions: {
       readonly namespace: 'public' & NamespaceId;
       readonly model: 'Subscription';
@@ -449,6 +605,44 @@ type ContractBase = Omit<
     readonly namespaces: {
       readonly public: {
         readonly models: {
+          readonly ProcessedEvent: {
+            readonly fields: {
+              readonly eventId: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/uuid@1' };
+              };
+              readonly eventType: {
+                readonly nullable: false;
+                readonly type: {
+                  readonly kind: 'scalar';
+                  readonly codecId: 'sql/varchar@1';
+                  readonly typeParams: { readonly length: 100 };
+                };
+              };
+              readonly id: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/uuid@1' };
+              };
+              readonly processedAt: {
+                readonly nullable: false;
+                readonly type: {
+                  readonly kind: 'scalar';
+                  readonly codecId: 'pg/timestamptz-date@1';
+                };
+              };
+            };
+            readonly relations: Record<string, never>;
+            readonly storage: {
+              readonly table: 'processed_events';
+              readonly namespaceId: 'public';
+              readonly fields: {
+                readonly eventId: { readonly column: 'event_id' };
+                readonly eventType: { readonly column: 'event_type' };
+                readonly id: { readonly column: 'id' };
+                readonly processedAt: { readonly column: 'processed_at' };
+              };
+            };
+          };
           readonly Subscription: {
             readonly fields: {
               readonly createdAt: {
@@ -512,6 +706,67 @@ type ContractBase = Omit<
               };
             };
           };
+          readonly SubscriptionUpgrade: {
+            readonly fields: {
+              readonly createdAt: {
+                readonly nullable: false;
+                readonly type: {
+                  readonly kind: 'scalar';
+                  readonly codecId: 'pg/timestamptz-date@1';
+                };
+              };
+              readonly id: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/uuid@1' };
+              };
+              readonly idempotencyKey: {
+                readonly nullable: false;
+                readonly type: {
+                  readonly kind: 'scalar';
+                  readonly codecId: 'sql/varchar@1';
+                  readonly typeParams: { readonly length: 128 };
+                };
+              };
+              readonly paymentId: {
+                readonly nullable: true;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/uuid@1' };
+              };
+              readonly status: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly targetPlan: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly updatedAt: {
+                readonly nullable: false;
+                readonly type: {
+                  readonly kind: 'scalar';
+                  readonly codecId: 'pg/timestamptz-date@1';
+                };
+              };
+              readonly userId: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/uuid@1' };
+              };
+            };
+            readonly relations: Record<string, never>;
+            readonly storage: {
+              readonly table: 'subscription_upgrades';
+              readonly namespaceId: 'public';
+              readonly fields: {
+                readonly createdAt: { readonly column: 'created_at' };
+                readonly id: { readonly column: 'id' };
+                readonly idempotencyKey: { readonly column: 'idempotency_key' };
+                readonly paymentId: { readonly column: 'payment_id' };
+                readonly status: { readonly column: 'status' };
+                readonly targetPlan: { readonly column: 'target_plan' };
+                readonly updatedAt: { readonly column: 'updated_at' };
+                readonly userId: { readonly column: 'user_id' };
+              };
+            };
+          };
         };
         readonly enum: {
           readonly PlanType: {
@@ -521,11 +776,26 @@ type ContractBase = Omit<
               { readonly name: 'PLUS'; readonly value: 'PLUS' },
             ];
           };
+          readonly UpgradeStatus: {
+            readonly codecId: 'pg/text@1';
+            readonly members: readonly [
+              { readonly name: 'INITIATED'; readonly value: 'INITIATED' },
+              { readonly name: 'PAYMENT_PENDING'; readonly value: 'PAYMENT_PENDING' },
+              { readonly name: 'ACTIVATED'; readonly value: 'ACTIVATED' },
+              { readonly name: 'FAILED'; readonly value: 'FAILED' },
+            ];
+          };
         };
         readonly enumMemberTypes?: {
           readonly PlanType: readonly [
             { readonly name: 'FREE'; readonly value: 'FREE' },
             { readonly name: 'PLUS'; readonly value: 'PLUS' },
+          ];
+          readonly UpgradeStatus: readonly [
+            { readonly name: 'INITIATED'; readonly value: 'INITIATED' },
+            { readonly name: 'PAYMENT_PENDING'; readonly value: 'PAYMENT_PENDING' },
+            { readonly name: 'ACTIVATED'; readonly value: 'ACTIVATED' },
+            { readonly name: 'FAILED'; readonly value: 'FAILED' },
           ];
         };
       };
@@ -567,6 +837,31 @@ type ContractBase = Omit<
     readonly executionHash: ExecutionHash;
     readonly mutations: {
       readonly defaults: readonly [
+        {
+          readonly onCreate: { readonly id: 'uuidv4'; readonly kind: 'generator' };
+          readonly ref: {
+            readonly entry: 'processed_events';
+            readonly field: 'id';
+            readonly namespace: 'public';
+          };
+        },
+        {
+          readonly onCreate: { readonly id: 'uuidv4'; readonly kind: 'generator' };
+          readonly ref: {
+            readonly entry: 'subscription_upgrades';
+            readonly field: 'id';
+            readonly namespace: 'public';
+          };
+        },
+        {
+          readonly onCreate: { readonly id: 'timestampNow'; readonly kind: 'generator' };
+          readonly onUpdate: { readonly id: 'timestampNow'; readonly kind: 'generator' };
+          readonly ref: {
+            readonly entry: 'subscription_upgrades';
+            readonly field: 'updated_at';
+            readonly namespace: 'public';
+          };
+        },
         {
           readonly onCreate: { readonly id: 'uuidv4'; readonly kind: 'generator' };
           readonly ref: {

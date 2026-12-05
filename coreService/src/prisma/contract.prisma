@@ -19,3 +19,33 @@ model Subscription {
   @@index([lastRefreshDate])
   @@map("subscriptions")
 }
+
+enum UpgradeStatus {
+  INITIATED
+  PAYMENT_PENDING
+  ACTIVATED
+  FAILED
+}
+
+model SubscriptionUpgrade {
+  id             Uuid              @id @onCreate(uuid())
+  userId         Uuid              @map("user_id")
+  targetPlan     PlanType          @default(PLUS) @map("target_plan")
+  status         UpgradeStatus     @default(INITIATED)
+  paymentId      Uuid?             @unique @map("payment_id")
+  idempotencyKey Varchar(128)      @unique @map("idempotency_key")
+  createdAt      TimestamptzJsDate @default(now()) @map("created_at")
+  updatedAt      TimestamptzJsDate @onCreate(now()) @onUpdate(now()) @map("updated_at")
+
+  @@index([userId, status])
+  @@map("subscription_upgrades")
+}
+
+model ProcessedEvent {
+  id          Uuid              @id @onCreate(uuid())
+  eventId     Uuid              @unique @map("event_id")
+  eventType   Varchar(100)      @map("event_type")
+  processedAt TimestamptzJsDate @default(now()) @map("processed_at")
+
+  @@map("processed_events")
+}

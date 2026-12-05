@@ -18,9 +18,9 @@ import type {
 } from '@prisma/orm-postgres/contract-types';
 
 export type StorageHash =
-  StorageHashBase<'edbedc0b1679e20ec9d7cc39a44186bd22211527c911798cd532ad7e2b43897e'>;
+  StorageHashBase<'7ea3c330197990e77b2455c894ccc44830a44d0cd2651c855f0fdc17890dbfa1'>;
 export type ExecutionHash =
-  ExecutionHashBase<'80808c6f5871ee1911e120f23c46c856d48d0fc08df5957e66d35a9997308781'>;
+  ExecutionHashBase<'03e1da09e56d88ddc5a183f582116d8a41c778e4e2448d617d580d21e66fcdbe'>;
 export type ProfileHash =
   ProfileHashBase<'3916f444a8a17ad749191acf9e08dad97d1a327b88c2f1d45d12f240296aa8b2'>;
 
@@ -362,8 +362,11 @@ export namespace Models {
   export type public_Session = {
     createdAt: FieldOutputTypes['public']['Session']['createdAt'];
     expiresAt: FieldOutputTypes['public']['Session']['expiresAt'];
+    familyId: FieldOutputTypes['public']['Session']['familyId'];
     id: FieldOutputTypes['public']['Session']['id'];
     ipAddress: FieldOutputTypes['public']['Session']['ipAddress'];
+    previousTokenHash: FieldOutputTypes['public']['Session']['previousTokenHash'];
+    revokedAt: FieldOutputTypes['public']['Session']['revokedAt'];
     tokenHash: FieldOutputTypes['public']['Session']['tokenHash'];
     userAgent: FieldOutputTypes['public']['Session']['userAgent'];
     userId: FieldOutputTypes['public']['Session']['userId'];
@@ -598,6 +601,12 @@ type ContractBase = Omit<
                   readonly nullable: false;
                   readonly many: false;
                 };
+                readonly family_id: {
+                  readonly dataType: 'pg/uuid';
+                  readonly codecId: 'pg/uuid@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
                 readonly id: {
                   readonly dataType: 'pg/uuid';
                   readonly codecId: 'pg/uuid@1';
@@ -609,6 +618,19 @@ type ContractBase = Omit<
                   readonly codecId: 'sql/varchar@1';
                   readonly nullable: true;
                   readonly typeParams: { readonly length: 45 };
+                  readonly many: false;
+                };
+                readonly previous_token_hash: {
+                  readonly dataType: 'pg/varchar';
+                  readonly codecId: 'sql/varchar@1';
+                  readonly nullable: true;
+                  readonly typeParams: { readonly length: 64 };
+                  readonly many: false;
+                };
+                readonly revoked_at: {
+                  readonly dataType: 'pg/timestamptz';
+                  readonly codecId: 'pg/timestamptz-date@1';
+                  readonly nullable: true;
                   readonly many: false;
                 };
                 readonly token_hash: {
@@ -634,6 +656,18 @@ type ContractBase = Omit<
               primaryKey: { readonly columns: readonly ['id'] };
               uniques: readonly [{ readonly columns: readonly ['token_hash'] }];
               indexes: readonly [
+                {
+                  readonly name: 'sessions_family_id_idx_027b534e';
+                  readonly prefix: 'sessions_family_id_idx';
+                  readonly columns: readonly ['family_id'];
+                  readonly unique: false;
+                },
+                {
+                  readonly name: 'sessions_previous_token_hash_idx_a9852ff3';
+                  readonly prefix: 'sessions_previous_token_hash_idx';
+                  readonly columns: readonly ['previous_token_hash'];
+                  readonly unique: false;
+                },
                 {
                   readonly name: 'sessions_user_id_idx_6c952402';
                   readonly prefix: 'sessions_user_id_idx';
@@ -984,6 +1018,10 @@ type ContractBase = Omit<
                   readonly codecId: 'pg/timestamptz-date@1';
                 };
               };
+              readonly familyId: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/uuid@1' };
+              };
               readonly id: {
                 readonly nullable: false;
                 readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/uuid@1' };
@@ -994,6 +1032,21 @@ type ContractBase = Omit<
                   readonly kind: 'scalar';
                   readonly codecId: 'sql/varchar@1';
                   readonly typeParams: { readonly length: 45 };
+                };
+              };
+              readonly previousTokenHash: {
+                readonly nullable: true;
+                readonly type: {
+                  readonly kind: 'scalar';
+                  readonly codecId: 'sql/varchar@1';
+                  readonly typeParams: { readonly length: 64 };
+                };
+              };
+              readonly revokedAt: {
+                readonly nullable: true;
+                readonly type: {
+                  readonly kind: 'scalar';
+                  readonly codecId: 'pg/timestamptz-date@1';
                 };
               };
               readonly tokenHash: {
@@ -1030,8 +1083,11 @@ type ContractBase = Omit<
               readonly fields: {
                 readonly createdAt: { readonly column: 'created_at' };
                 readonly expiresAt: { readonly column: 'expires_at' };
+                readonly familyId: { readonly column: 'family_id' };
                 readonly id: { readonly column: 'id' };
                 readonly ipAddress: { readonly column: 'ip_address' };
+                readonly previousTokenHash: { readonly column: 'previous_token_hash' };
+                readonly revokedAt: { readonly column: 'revoked_at' };
                 readonly tokenHash: { readonly column: 'token_hash' };
                 readonly userAgent: { readonly column: 'user_agent' };
                 readonly userId: { readonly column: 'user_id' };
@@ -1297,6 +1353,14 @@ type ContractBase = Omit<
           readonly ref: {
             readonly entry: 'outbox_events';
             readonly field: 'updated_at';
+            readonly namespace: 'public';
+          };
+        },
+        {
+          readonly onCreate: { readonly id: 'uuidv4'; readonly kind: 'generator' };
+          readonly ref: {
+            readonly entry: 'sessions';
+            readonly field: 'family_id';
             readonly namespace: 'public';
           };
         },

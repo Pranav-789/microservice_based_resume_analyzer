@@ -30,6 +30,7 @@ export async function proxyRequest(req: Request, route: RouteConfig, user?: Acce
         "x-user-id",
         "x-user-email",
         "x-user-role",
+        "x-internal-secret"
     ];
 
     for (const [key, value] of Object.entries(req.headers)) {
@@ -42,6 +43,14 @@ export async function proxyRequest(req: Request, route: RouteConfig, user?: Acce
         headers.set("x-user-id", user.userId);
         headers.set("x-user-email", user.email);
         headers.set("x-user-role", user.role);
+    }
+
+    if (route.name === "coreService") {
+        const internalSecret = process.env.INTERNAL_API_SECRET;
+        if (!internalSecret) {
+            throw new Error("INTERNAL_API_SECRET is not defined");
+        }
+        headers.set("x-internal-secret", internalSecret);
     }
 
     const body = ["GET", "HEAD"].includes(req.method) || !Buffer.isBuffer(req.body) ? undefined: new Uint8Array(req.body);

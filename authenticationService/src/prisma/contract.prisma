@@ -45,17 +45,22 @@ model OAuthAccount {
 }
 
 model Session {
-  id        Uuid              @id @onCreate(uuid())
-  userId    Uuid              @map("user_id")
-  tokenHash Varchar(64)       @unique @map("token_hash")
-  userAgent String?           @map("user_agent")
-  ipAddress Varchar(45)?      @map("ip_address")
-  expiresAt TimestamptzJsDate @map("expires_at")
-  createdAt TimestamptzJsDate @default(now()) @map("created_at")
+  id                Uuid               @id @onCreate(uuid())
+  userId            Uuid               @map("user_id")
+  familyId          Uuid               @onCreate(uuid()) @map("family_id")
+  tokenHash         Varchar(64)        @unique @map("token_hash")
+  previousTokenHash Varchar(64)?       @map("previous_token_hash")
+  revokedAt         TimestamptzJsDate? @map("revoked_at")
+  userAgent         String?            @map("user_agent")
+  ipAddress         Varchar(45)?       @map("ip_address")
+  expiresAt         TimestamptzJsDate  @map("expires_at")
+  createdAt         TimestamptzJsDate  @default(now()) @map("created_at")
 
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@index([userId])
+  @@index([familyId])
+  @@index([previousTokenHash])
   @@map("sessions")
 }
 

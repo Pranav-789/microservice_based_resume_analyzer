@@ -1,3 +1,13 @@
-private.pem
-public.pem
+*.pem
+*.key
+.env
+.env.*
+!.env.example
+temp/
 plan.md
+solution.md
+audit_prompt.md
+SECURITY_ARCHITECTURE_AUDIT.md
+*.log
+.DS_Store
+Thumbs.db
